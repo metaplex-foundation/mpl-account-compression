@@ -316,28 +316,56 @@ fn extract_verified_build_instruction(
         .into());
     }
 
-    // The otter-verify build record is per-program (its PDA is derived from the
-    // program address), so the program being upgraded must appear in the
-    // instruction's accounts. This rejects a record exported for a different
-    // program.
-    let references_program = instruction
-        .accounts
-        .iter()
-        .any(|meta| &meta.pubkey == expected_program);
-    if !references_program {
+    // Otter-verify's initialize and update both take, in order:
+    //   0. build_params    PDA [b"otter_verify", authority, program_address]
+    //   1. authority       signer (the uploader)
+    //   2. program_address the program the record describes
+    //   3. system_program
+    // Anchor resolves accounts by position and ignores extras, so check each
+    // one at its position. A match anywhere in the list would accept a record
+    // for another program with the expected program appended as an extra
+    // account.
+    let accounts = &instruction.accounts;
+    if accounts.len() < 4 {
         return Err(format!(
-            "verified-build instruction does not reference the upgraded program {expected_program}"
+            "verified-build instruction has {} accounts, expected at least 4",
+            accounts.len()
         )
         .into());
     }
 
-    let signs = instruction
-        .accounts
-        .iter()
-        .any(|meta| &meta.pubkey == expected_uploader && meta.is_signer);
-    if !signs {
+    if &accounts[2].pubkey != expected_program {
         return Err(format!(
-            "verified-build instruction does not require uploader {expected_uploader} as a signer"
+            "verified-build instruction records program {} not the upgraded program {expected_program}",
+            accounts[2].pubkey
+        )
+        .into());
+    }
+
+    if &accounts[1].pubkey != expected_uploader || !accounts[1].is_signer {
+        return Err(format!(
+            "verified-build instruction authority is {} (signer: {}), expected uploader {expected_uploader} as a signer",
+            accounts[1].pubkey, accounts[1].is_signer
+        )
+        .into());
+    }
+
+    let (expected_pda, _) = Pubkey::find_program_address(
+        &[b"otter_verify", expected_uploader.as_ref(), expected_program.as_ref()],
+        &otter_verify,
+    );
+    if accounts[0].pubkey != expected_pda {
+        return Err(format!(
+            "verified-build instruction writes record {} not the expected PDA {expected_pda}",
+            accounts[0].pubkey
+        )
+        .into());
+    }
+
+    if accounts[3].pubkey != solana_sdk::system_program::id() {
+        return Err(format!(
+            "verified-build instruction account 3 is {} not the system program",
+            accounts[3].pubkey
         )
         .into());
     }

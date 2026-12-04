@@ -31,8 +31,11 @@ on:
 permissions: {}
 
 concurrency:
-  # One deploy per program and cluster at a time; a running deploy is never cancelled.
-  group: deploy-${{ inputs.program }}-${{ inputs.cluster }}
+  # One deploy per cluster at a time; a running deploy is never cancelled.
+  # account-compression and noop share one Squads multisig per cluster, and each
+  # run takes the next multisig transaction index, so concurrent runs on the
+  # same cluster would race for the same index.
+  group: deploy-${{ inputs.cluster }}
   cancel-in-progress: false
 
 jobs:
