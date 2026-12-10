@@ -96,7 +96,7 @@ jobs:
     name: Programs
     if: needs.check_tag.outputs.type == 'ref'
     needs: check_tag
-    uses: metaplex-foundation/actions/.github/workflows/build-programs.yml@3b7bfff92e96552b3bcdb3beed9bd61e5604cb26 # actions#42 head (pre-release; repin to the release tag)
+    uses: metaplex-foundation/actions/.github/workflows/build-programs.yml@be9a347c2c170c005bac57adfe9403b29d0569a1 # v2.3.0
     permissions:
       contents: read
     with:
@@ -106,7 +106,7 @@ jobs:
     name: Programs
     if: needs.check_tag.outputs.type == 'ref'
     needs: [check_tag, build_programs]
-    uses: metaplex-foundation/actions/.github/workflows/test-programs.yml@3b7bfff92e96552b3bcdb3beed9bd61e5604cb26 # actions#42 head (pre-release; repin to the release tag)
+    uses: metaplex-foundation/actions/.github/workflows/test-programs.yml@be9a347c2c170c005bac57adfe9403b29d0569a1 # v2.3.0
     permissions:
       contents: read
     with:
@@ -122,7 +122,7 @@ jobs:
           || (needs.build_programs.result == 'success'
           && needs.test_programs.result == 'success'))
     needs: [check_tag, build_programs, test_programs]
-    uses: metaplex-foundation/actions/.github/workflows/deploy-program.yml@3b7bfff92e96552b3bcdb3beed9bd61e5604cb26 # actions#42 head (pre-release; repin to the release tag)
+    uses: metaplex-foundation/actions/.github/workflows/deploy-program.yml@be9a347c2c170c005bac57adfe9403b29d0569a1 # v2.3.0
     permissions:
       contents: write
     # GitHub Actions cannot look secrets up by a computed name, so the

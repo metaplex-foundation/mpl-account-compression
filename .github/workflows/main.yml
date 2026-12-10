@@ -14,7 +14,7 @@ permissions: {}
 jobs:
   changes:
     name: Detect changes
-    uses: metaplex-foundation/actions/.github/workflows/detect-changes.yml@3b7bfff92e96552b3bcdb3beed9bd61e5604cb26 # actions#42 head (pre-release; repin to the release tag)
+    uses: metaplex-foundation/actions/.github/workflows/detect-changes.yml@be9a347c2c170c005bac57adfe9403b29d0569a1 # v2.3.0
     permissions:
       contents: read
       pull-requests: read
@@ -23,7 +23,7 @@ jobs:
     name: Programs
     if: needs.changes.outputs.programs == 'true'
     needs: changes
-    uses: metaplex-foundation/actions/.github/workflows/build-programs.yml@3b7bfff92e96552b3bcdb3beed9bd61e5604cb26 # actions#42 head (pre-release; repin to the release tag)
+    uses: metaplex-foundation/actions/.github/workflows/build-programs.yml@be9a347c2c170c005bac57adfe9403b29d0569a1 # v2.3.0
     permissions:
       contents: read
 
@@ -31,7 +31,7 @@ jobs:
     name: Programs
     if: needs.changes.outputs.programs == 'true'
     needs: changes
-    uses: metaplex-foundation/actions/.github/workflows/test-programs.yml@3b7bfff92e96552b3bcdb3beed9bd61e5604cb26 # actions#42 head (pre-release; repin to the release tag)
+    uses: metaplex-foundation/actions/.github/workflows/test-programs.yml@be9a347c2c170c005bac57adfe9403b29d0569a1 # v2.3.0
     permissions:
       contents: read
     with:
