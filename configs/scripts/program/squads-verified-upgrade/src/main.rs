@@ -2,6 +2,11 @@
 //! BPF program upgrade and the verified-build PDA write so the squads vault
 //! executes both atomically in one proposal.
 //!
+//! The atomicity holds only when the proposal is executed whole with Squads v3
+//! `execute_transaction`. squads-mpl also lets a member run the instructions one
+//! at a time with `execute_instruction`, which can apply the upgrade without the
+//! verified-build write; operators must not execute this proposal that way.
+//!
 //! The bot key can only *create and activate* the proposal; the multisig still
 //! approves and executes. The guards below fail closed before anything is
 //! written on-chain.
@@ -316,55 +321,53 @@ fn extract_verified_build_instruction(
         .into());
     }
 
-    // Otter-verify's initialize and update both take, in order:
-    //   0. build_params    PDA [b"otter_verify", authority, program_address]
-    //   1. authority       signer (the uploader)
-    //   2. program_address the program the record describes
-    //   3. system_program
-    // Anchor resolves accounts by position and ignores extras, so check each
-    // one at its position. A match anywhere in the list would accept a record
-    // for another program with the expected program appended as an extra
-    // account.
+    // Account check, by position: otter-verify reads initialize/update accounts
+    // as [build_params PDA, authority (signer), program_address, system_program]
+    // and Anchor ignores any trailing accounts. Checking membership alone would
+    // let a tampered file write program B's record and append program A as an
+    // extra account, so pin every position, including the PDA derived from
+    // the uploader and the upgraded program.
+    let (expected_pda, _) = Pubkey::find_program_address(
+        &[
+            b"otter_verify",
+            expected_uploader.as_ref(),
+            expected_program.as_ref(),
+        ],
+        &otter_verify,
+    );
+    let system_program = solana_sdk::system_program::id();
     let accounts = &instruction.accounts;
-    if accounts.len() < 4 {
+    if accounts.len() != 4 {
         return Err(format!(
-            "verified-build instruction has {} accounts, expected at least 4",
+            "verified-build instruction has {} accounts, expected 4 (build record, uploader, program, system program)",
             accounts.len()
         )
         .into());
     }
-
-    if &accounts[2].pubkey != expected_program {
+    if accounts[0].pubkey != expected_pda || !accounts[0].is_writable {
         return Err(format!(
-            "verified-build instruction records program {} not the upgraded program {expected_program}",
-            accounts[2].pubkey
+            "verified-build account 0 is {} (writable: {}), expected the writable build record {expected_pda} for program {expected_program}",
+            accounts[0].pubkey, accounts[0].is_writable
         )
         .into());
     }
-
-    if &accounts[1].pubkey != expected_uploader || !accounts[1].is_signer {
+    if accounts[1].pubkey != *expected_uploader || !accounts[1].is_signer {
         return Err(format!(
-            "verified-build instruction authority is {} (signer: {}), expected uploader {expected_uploader} as a signer",
+            "verified-build account 1 is {} (signer: {}), expected uploader {expected_uploader} as a signer",
             accounts[1].pubkey, accounts[1].is_signer
         )
         .into());
     }
-
-    let (expected_pda, _) = Pubkey::find_program_address(
-        &[b"otter_verify", expected_uploader.as_ref(), expected_program.as_ref()],
-        &otter_verify,
-    );
-    if accounts[0].pubkey != expected_pda {
+    if accounts[2].pubkey != *expected_program {
         return Err(format!(
-            "verified-build instruction writes record {} not the expected PDA {expected_pda}",
-            accounts[0].pubkey
+            "verified-build account 2 is {}, expected the upgraded program {expected_program}",
+            accounts[2].pubkey
         )
         .into());
     }
-
-    if accounts[3].pubkey != solana_sdk::system_program::id() {
+    if accounts[3].pubkey != system_program {
         return Err(format!(
-            "verified-build instruction account 3 is {} not the system program",
+            "verified-build account 3 is {}, expected the system program {system_program}",
             accounts[3].pubkey
         )
         .into());
